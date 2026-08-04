@@ -1,5 +1,6 @@
 # Copy this file to .dev.vars for local development.
 # Never commit .dev.vars.
+API_ACCESS_TOKEN=
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 NVIDIA_API_KEY=

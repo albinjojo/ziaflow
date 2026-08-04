@@ -1,15 +1,25 @@
 {
-  "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "ziaflow-api",
-  "main": "src/index.js",
-  "compatibility_date": "2026-08-04",
-  "compatibility_flags": ["nodejs_compat"],
-  "observability": {
-    "enabled": true,
-    "head_sampling_rate": 1
-  },
-  "vars": {
-    "ENVIRONMENT": "development",
-    "FRONTEND_ORIGIN": "http://localhost:5173"
-  }
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "ziaflow-api",
+	"main": "src/index.js",
+	"compatibility_date": "2026-08-04",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"observability": {
+		"enabled": true,
+		"head_sampling_rate": 1
+	},
+	"vars": {
+		"ENVIRONMENT": "development",
+		"FRONTEND_ORIGIN": "http://localhost:5173"
+	},
+	"d1_databases": [
+		{
+			"binding": "ziaflow_db",
+			"database_name": "ziaflow-db",
+			"database_id": "818134d5-70d0-4cb7-b121-e07813b8ce2a",
+			"remote": true
+		}
+	]
 }
