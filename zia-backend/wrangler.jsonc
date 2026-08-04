@@ -12,7 +12,8 @@
 	},
 	"vars": {
 		"ENVIRONMENT": "development",
-		"FRONTEND_ORIGIN": "http://localhost:5173"
+		"FRONTEND_ORIGIN": "http://localhost:5173",
+		"GOOGLE_REDIRECT_URI": "https://ziaflow-api.albinjojo.workers.dev/api/auth/google/callback"
 	},
 	"d1_databases": [
 		{

@@ -1,10 +1,12 @@
 import { Hono } from 'hono'
-import { bearerAuth } from 'hono/bearer-auth'
 import { cors } from 'hono/cors'
 import { HTTPException } from 'hono/http-exception'
 import { secureHeaders } from 'hono/secure-headers'
 
+import { apiAuth } from './middleware/api-auth.js'
+import { calendar } from './routes/calendar.js'
 import { expenses } from './routes/expenses.js'
+import { googleAuth } from './routes/google-auth.js'
 
 export const createApp = () => {
   const app = new Hono()
@@ -44,39 +46,17 @@ export const createApp = () => {
     }),
   )
 
-  const protectExpenses = async (context, next) => {
-    if (!context.env?.API_ACCESS_TOKEN) {
-      return context.json(
-        {
-          error: {
-            code: 'SERVER_NOT_CONFIGURED',
-            message: 'Expense API authentication is not configured.',
-          },
-        },
-        503,
-      )
-    }
-
-    return bearerAuth({
-      token: context.env.API_ACCESS_TOKEN,
-      noAuthenticationHeaderMessage: {
-        error: {
-          code: 'UNAUTHORIZED',
-          message: 'A Bearer token is required.',
-        },
-      },
-      invalidTokenMessage: {
-        error: {
-          code: 'UNAUTHORIZED',
-          message: 'The Bearer token is invalid.',
-        },
-      },
-    })(context, next)
-  }
-
-  app.use('/api/expenses', protectExpenses)
-  app.use('/api/expenses/*', protectExpenses)
+  app.use('/api/expenses', apiAuth)
+  app.use('/api/expenses/*', apiAuth)
   app.route('/api/expenses', expenses)
+
+  app.use('/api/auth/google', apiAuth)
+  app.use('/api/auth/google/status', apiAuth)
+  app.route('/api/auth/google', googleAuth)
+
+  app.use('/api/calendar', apiAuth)
+  app.use('/api/calendar/*', apiAuth)
+  app.route('/api/calendar', calendar)
 
   app.notFound((context) =>
     context.json(
