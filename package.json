@@ -1,0 +1,14 @@
+{
+  "name": "ziaflow",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Personal AI productivity assistant",
+  "scripts": {
+    "dev:backend": "npm --prefix zia-backend run dev",
+    "dev:frontend": "npm --prefix zia-frontend run dev",
+    "test": "npm --prefix zia-backend test",
+    "lint": "npm --prefix zia-frontend run lint",
+    "build": "npm --prefix zia-backend run check && npm --prefix zia-frontend run build",
+    "deploy:backend": "npm --prefix zia-backend run deploy"
+  }
+}
