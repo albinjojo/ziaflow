@@ -1,0 +1,6 @@
+# Copy this file to .dev.vars for local development.
+# Never commit .dev.vars.
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+NVIDIA_API_KEY=
+TOKEN_ENCRYPTION_KEY=
