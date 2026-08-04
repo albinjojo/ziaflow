@@ -10,6 +10,7 @@ const expenseInput = z.object({
 })
 
 const monthQuery = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+const dateQuery = z.iso.date()
 const limitQuery = z.coerce.number().int().min(1).max(100).default(50)
 
 const currentMonthInKolkata = () => {
@@ -35,6 +36,46 @@ const monthRange = (month) => {
     end: new Date(
       Date.UTC(year, monthNumber, 1) - indiaOffsetMilliseconds,
     ).toISOString(),
+  }
+}
+
+const dateRange = (date) => {
+  const start = new Date(`${date}T00:00:00+05:30`)
+  return {
+    start: start.toISOString(),
+    end: new Date(start.getTime() + 24 * 60 * 60 * 1000).toISOString(),
+  }
+}
+
+const resolvePeriod = (context) => {
+  const date = context.req.query('date')
+  const month = context.req.query('month')
+
+  if (date && month) {
+    return {
+      error: {
+        code: 'AMBIGUOUS_PERIOD',
+        message: 'Use either date or month, not both.',
+      },
+    }
+  }
+
+  if (date) {
+    const parsed = dateQuery.safeParse(date)
+    if (!parsed.success) return { issues: parsed.error.issues }
+    return {
+      type: 'day',
+      value: parsed.data,
+      range: dateRange(parsed.data),
+    }
+  }
+
+  const parsed = monthQuery.safeParse(month ?? currentMonthInKolkata())
+  if (!parsed.success) return { issues: parsed.error.issues }
+  return {
+    type: 'month',
+    value: parsed.data,
+    range: monthRange(parsed.data),
   }
 }
 
@@ -126,20 +167,22 @@ expenses.post('/', async (context) => {
 })
 
 expenses.get('/', async (context) => {
-  const monthResult = monthQuery.safeParse(
-    context.req.query('month') ?? currentMonthInKolkata(),
-  )
+  const period = resolvePeriod(context)
   const limitResult = limitQuery.safeParse(context.req.query('limit') ?? 50)
   const category = context.req.query('category')?.trim().toLowerCase()
 
-  if (!monthResult.success || !limitResult.success) {
+  if (period.error) {
+    return context.json({ error: period.error }, 400)
+  }
+
+  if (period.issues || !limitResult.success) {
     return validationError(context, [
-      ...(monthResult.success ? [] : monthResult.error.issues),
+      ...(period.issues ?? []),
       ...(limitResult.success ? [] : limitResult.error.issues),
     ])
   }
 
-  const { start, end } = monthRange(monthResult.data)
+  const { start, end } = period.range
   const query = category
     ? `SELECT id, amount_minor, currency, category, note, spent_at, created_at
        FROM expenses
@@ -160,7 +203,8 @@ expenses.get('/', async (context) => {
   return context.json({
     data: result.results.map(toExpense),
     meta: {
-      month: monthResult.data,
+      period: period.type,
+      [period.type === 'day' ? 'date' : 'month']: period.value,
       count: result.results.length,
       limit: limitResult.data,
     },
@@ -168,36 +212,40 @@ expenses.get('/', async (context) => {
 })
 
 expenses.get('/summary', async (context) => {
-  const monthResult = monthQuery.safeParse(
-    context.req.query('month') ?? currentMonthInKolkata(),
-  )
-  if (!monthResult.success) return validationError(context, monthResult.error.issues)
+  const period = resolvePeriod(context)
+  if (period.error) return context.json({ error: period.error }, 400)
+  if (period.issues) return validationError(context, period.issues)
 
-  const { start, end } = monthRange(monthResult.data)
+  const category = context.req.query('category')?.trim().toLowerCase()
+  const { start, end } = period.range
+  const categoryFilter = category ? ' AND category = ?' : ''
+  const bindPeriod = (statement) =>
+    category ? statement.bind(start, end, category) : statement.bind(start, end)
+
   const [total, categories] = await Promise.all([
-    context.env.ziaflow_db
-      .prepare(
+    bindPeriod(
+      context.env.ziaflow_db.prepare(
         `SELECT COUNT(*) AS count, COALESCE(SUM(amount_minor), 0) AS total_minor
          FROM expenses
-         WHERE spent_at >= ? AND spent_at < ?`,
-      )
-      .bind(start, end)
-      .first(),
-    context.env.ziaflow_db
-      .prepare(
+         WHERE spent_at >= ? AND spent_at < ?${categoryFilter}`,
+      ),
+    ).first(),
+    bindPeriod(
+      context.env.ziaflow_db.prepare(
         `SELECT category, COUNT(*) AS count, SUM(amount_minor) AS total_minor
          FROM expenses
-         WHERE spent_at >= ? AND spent_at < ?
+         WHERE spent_at >= ? AND spent_at < ?${categoryFilter}
          GROUP BY category
          ORDER BY total_minor DESC`,
-      )
-      .bind(start, end)
-      .all(),
+      ),
+    ).all(),
   ])
 
   return context.json({
     data: {
-      month: monthResult.data,
+      period: period.type,
+      [period.type === 'day' ? 'date' : 'month']: period.value,
+      category: category ?? null,
       currency: 'INR',
       count: total.count,
       total: total.total_minor / 100,

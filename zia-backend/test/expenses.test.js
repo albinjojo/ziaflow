@@ -35,8 +35,12 @@ class FakeStatement {
 
   matchingExpenses() {
     const [start, end] = this.values
+    const category = this.sql.includes('AND category = ?') ? this.values[2] : null
     return this.database.expenses.filter(
-      (expense) => expense.spent_at >= start && expense.spent_at < end,
+      (expense) =>
+        expense.spent_at >= start &&
+        expense.spent_at < end &&
+        (!category || expense.category === category),
     )
   }
 
@@ -200,4 +204,61 @@ test('GET expense list and summary use the requested Indian month', async () => 
   assert.equal(summary.data.total, 70)
   assert.equal(summary.data.count, 2)
   assert.equal(summary.data.categories.length, 2)
+})
+
+test('daily summary totals one Indian calendar day and filters category', async () => {
+  const env = createEnv()
+  env.ziaflow_db.expenses.push(
+    {
+      id: 'food-morning',
+      amount_minor: 2000,
+      currency: 'INR',
+      category: 'food',
+      note: 'Breakfast',
+      spent_at: '2026-08-05T02:30:00.000Z',
+      created_at: '2026-08-05T02:30:00.000Z',
+    },
+    {
+      id: 'travel-evening',
+      amount_minor: 5000,
+      currency: 'INR',
+      category: 'travel',
+      note: 'Bus',
+      spent_at: '2026-08-05T15:30:00.000Z',
+      created_at: '2026-08-05T15:30:00.000Z',
+    },
+    {
+      id: 'next-day',
+      amount_minor: 9000,
+      currency: 'INR',
+      category: 'food',
+      note: 'Not today',
+      spent_at: '2026-08-05T18:30:00.000Z',
+      created_at: '2026-08-05T18:30:00.000Z',
+    },
+  )
+
+  const response = await authorizedRequest(
+    '/api/expenses/summary?date=2026-08-05&category=food',
+    {},
+    env,
+  )
+  const body = await response.json()
+
+  assert.equal(response.status, 200)
+  assert.equal(body.data.period, 'day')
+  assert.equal(body.data.date, '2026-08-05')
+  assert.equal(body.data.category, 'food')
+  assert.equal(body.data.total, 20)
+  assert.equal(body.data.count, 1)
+})
+
+test('summary rejects requests containing both date and month', async () => {
+  const response = await authorizedRequest(
+    '/api/expenses/summary?date=2026-08-05&month=2026-08',
+  )
+  const body = await response.json()
+
+  assert.equal(response.status, 400)
+  assert.equal(body.error.code, 'AMBIGUOUS_PERIOD')
 })
