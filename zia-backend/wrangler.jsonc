@@ -2,7 +2,7 @@
 	"$schema": "./node_modules/wrangler/config-schema.json",
 	"name": "ziaflow-api",
 	"main": "src/index.js",
-	"compatibility_date": "2026-08-04",
+	"compatibility_date": "2026-08-05",
 	"compatibility_flags": [
 		"nodejs_compat"
 	],
@@ -13,7 +13,8 @@
 	"vars": {
 		"ENVIRONMENT": "development",
 		"FRONTEND_ORIGIN": "http://localhost:5173",
-		"GOOGLE_REDIRECT_URI": "https://ziaflow-api.albinjojo.workers.dev/api/auth/google/callback"
+		"GOOGLE_REDIRECT_URI": "https://ziaflow-api.albinjojo.workers.dev/api/auth/google/callback",
+		"NVIDIA_MODEL": "nvidia/llama-3.3-nemotron-super-49b-v1.5"
 	},
 	"d1_databases": [
 		{

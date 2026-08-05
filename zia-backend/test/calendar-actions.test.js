@@ -99,7 +99,7 @@ const request = (path, env, init = {}) =>
     env,
   )
 
-const prepareEvent = async (env) => {
+const prepareEvent = async (env, overrides = {}) => {
   const response = await request('/api/calendar/events/prepare', env, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -108,6 +108,7 @@ const prepareEvent = async (env) => {
       start: '2026-08-06T15:00:00+05:30',
       end: '2026-08-06T16:00:00+05:30',
       location: 'Online',
+      ...overrides,
     }),
   })
   return { response, body: await response.json() }
@@ -126,7 +127,7 @@ test('preparing a calendar event only creates an expiring pending action', async
 
 test('confirming a pending action creates the Google event once', async (testing) => {
   const env = await createEnv()
-  const prepared = await prepareEvent(env)
+  const prepared = await prepareEvent(env, { createMeet: true })
   const actionId = prepared.body.data.actionId
 
   const originalFetch = globalThis.fetch
@@ -141,17 +142,22 @@ test('confirming a pending action creates the Google event once', async (testing
       return Response.json({ access_token: 'fresh-access-token' })
     }
 
+    const url = new URL(input)
     assert.equal(
-      input,
+      url.origin + url.pathname,
       'https://www.googleapis.com/calendar/v3/calendars/primary/events',
     )
+    assert.equal(url.searchParams.get('conferenceDataVersion'), '1')
     const event = JSON.parse(init.body)
     assert.match(event.id, /^[a-v0-9]{32}$/)
     assert.equal(event.summary, 'Project meeting')
+    assert.equal(event.conferenceData.createRequest.conferenceSolutionKey.type, 'hangoutsMeet')
+    assert.ok(event.conferenceData.createRequest.requestId)
     return Response.json({
       ...event,
       status: 'confirmed',
       htmlLink: 'https://calendar.google.com/event?eid=created',
+      hangoutLink: 'https://meet.google.com/abc-defg-hij',
     })
   }
 
@@ -165,6 +171,7 @@ test('confirming a pending action creates the Google event once', async (testing
   assert.equal(response.status, 200)
   assert.equal(body.data.status, 'approved')
   assert.equal(body.data.event.title, 'Project meeting')
+  assert.equal(body.data.event.meetLink, 'https://meet.google.com/abc-defg-hij')
   assert.equal(env.ziaflow_db.actions.get(actionId).status, 'approved')
 
   const repeated = await request(

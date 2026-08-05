@@ -28,6 +28,7 @@ const eventInput = z
     timeZone: timeZone.default(INDIA_TIME_ZONE),
     description: z.string().trim().max(2000).optional(),
     location: z.string().trim().max(500).optional(),
+    createMeet: z.boolean().default(false),
   })
   .superRefine((event, context) => {
     const start = new Date(event.start).getTime()
@@ -100,6 +101,11 @@ const toCalendarEvent = (event) => ({
   end: event.end?.dateTime ?? event.end?.date ?? null,
   allDay: Boolean(event.start?.date),
   link: event.htmlLink ?? null,
+  meetLink:
+    event.hangoutLink ??
+    event.conferenceData?.entryPoints?.find((entry) => entry.entryPointType === 'video')
+      ?.uri ??
+    null,
 })
 
 const eventPreview = (event) => ({
@@ -109,6 +115,7 @@ const eventPreview = (event) => ({
   timeZone: event.timeZone,
   description: event.description,
   location: event.location,
+  createMeet: event.createMeet,
 })
 
 const confirmationMessage = (event) => {
@@ -310,6 +317,8 @@ calendar.post('/events/prepare', async (context) => {
     timeZone: parsed.data.timeZone,
     description: parsed.data.description || null,
     location: parsed.data.location || null,
+    createMeet: parsed.data.createMeet,
+    conferenceRequestId: parsed.data.createMeet ? crypto.randomUUID() : null,
   }
 
   await context.env.ziaflow_db
@@ -363,7 +372,10 @@ calendar.post('/events/confirm/:actionId', async (context) => {
     )
   }
 
-  const response = await fetch(GOOGLE_CALENDAR_EVENTS_URL, {
+  const eventUrl = event.createMeet
+    ? `${GOOGLE_CALENDAR_EVENTS_URL}?conferenceDataVersion=1`
+    : GOOGLE_CALENDAR_EVENTS_URL
+  const response = await fetch(eventUrl, {
     method: 'POST',
     headers: {
       authorization: `Bearer ${token.accessToken}`,
@@ -376,6 +388,14 @@ calendar.post('/events/confirm/:actionId', async (context) => {
       location: event.location || undefined,
       start: { dateTime: event.start, timeZone: event.timeZone },
       end: { dateTime: event.end, timeZone: event.timeZone },
+      conferenceData: event.createMeet
+        ? {
+            createRequest: {
+              requestId: event.conferenceRequestId,
+              conferenceSolutionKey: { type: 'hangoutsMeet' },
+            },
+          }
+        : undefined,
     }),
     signal: AbortSignal.timeout(10_000),
   })
