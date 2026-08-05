@@ -23,5 +23,12 @@
 			"database_id": "818134d5-70d0-4cb7-b121-e07813b8ce2a",
 			"remote": true
 		}
+	],
+	"r2_buckets": [
+		{
+			"bucket_name": "ziaflow-vault",
+			"binding": "ziaflow_vault",
+			"remote": true
+		}
 	]
 }
