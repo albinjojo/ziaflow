@@ -7,6 +7,7 @@ import { apiAuth } from './middleware/api-auth.js'
 import { calendar } from './routes/calendar.js'
 import { expenses } from './routes/expenses.js'
 import { googleAuth } from './routes/google-auth.js'
+import { tasks } from './routes/tasks.js'
 
 export const createApp = () => {
   const app = new Hono()
@@ -57,6 +58,10 @@ export const createApp = () => {
   app.use('/api/calendar', apiAuth)
   app.use('/api/calendar/*', apiAuth)
   app.route('/api/calendar', calendar)
+
+  app.use('/api/tasks', apiAuth)
+  app.use('/api/tasks/*', apiAuth)
+  app.route('/api/tasks', tasks)
 
   app.notFound((context) =>
     context.json(
