@@ -8,7 +8,10 @@ import {
 
 const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth'
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'
-const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events'
+const GOOGLE_SCOPES = [
+  'https://www.googleapis.com/auth/calendar.events',
+  'https://www.googleapis.com/auth/drive.file',
+]
 
 const missingConfiguration = (env) =>
   [
@@ -42,7 +45,7 @@ googleAuth.get('/', async (context) => {
     client_id: context.env.GOOGLE_CLIENT_ID,
     redirect_uri: context.env.GOOGLE_REDIRECT_URI,
     response_type: 'code',
-    scope: CALENDAR_SCOPE,
+    scope: GOOGLE_SCOPES.join(' '),
     access_type: 'offline',
     prompt: 'consent',
     include_granted_scopes: 'true',
@@ -62,7 +65,7 @@ googleAuth.get('/callback', async (context) => {
       {
         error: {
           code: 'GOOGLE_AUTH_DENIED',
-          message: 'Google Calendar access was not granted.',
+          message: 'Google access was not granted.',
         },
       },
       400,
@@ -112,7 +115,7 @@ googleAuth.get('/callback', async (context) => {
       {
         error: {
           code: 'GOOGLE_TOKEN_EXCHANGE_FAILED',
-          message: 'Google could not complete the Calendar connection.',
+          message: 'Google could not complete the connection.',
         },
       },
       502,
@@ -152,7 +155,7 @@ googleAuth.get('/callback', async (context) => {
     .bind(
       encrypted.ciphertext,
       encrypted.iv,
-      tokens.scope ?? CALENDAR_SCOPE,
+      tokens.scope ?? GOOGLE_SCOPES.join(' '),
       now,
       now,
     )
@@ -160,8 +163,8 @@ googleAuth.get('/callback', async (context) => {
 
   return context.html(`<!doctype html>
 <html lang="en">
-  <head><meta charset="utf-8"><title>Ziaflow Calendar connected</title></head>
-  <body><h1>Google Calendar connected to Ziaflow.</h1><p>You can close this tab.</p></body>
+  <head><meta charset="utf-8"><title>Ziaflow connected to Google</title></head>
+  <body><h1>Google Calendar and Drive connected to Ziaflow.</h1><p>You can close this tab.</p></body>
 </html>`)
 })
 
@@ -179,6 +182,12 @@ googleAuth.get('/status', async (context) => {
       ? {
           connected: true,
           scope: connection.scope,
+          calendarConnected: connection.scope
+            .split(' ')
+            .includes('https://www.googleapis.com/auth/calendar.events'),
+          driveConnected: connection.scope
+            .split(' ')
+            .includes('https://www.googleapis.com/auth/drive.file'),
           connectedAt: connection.connected_at,
           updatedAt: connection.updated_at,
         }

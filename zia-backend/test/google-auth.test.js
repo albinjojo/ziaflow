@@ -88,6 +88,13 @@ test('Google connection start returns a secure offline authorization URL', async
   )
   assert.equal(authorizationUrl.searchParams.get('access_type'), 'offline')
   assert.equal(authorizationUrl.searchParams.get('prompt'), 'consent')
+  assert.deepEqual(
+    new Set(authorizationUrl.searchParams.get('scope').split(' ')),
+    new Set([
+      'https://www.googleapis.com/auth/calendar.events',
+      'https://www.googleapis.com/auth/drive.file',
+    ]),
+  )
   assert.ok(authorizationUrl.searchParams.get('state'))
 })
 
@@ -108,7 +115,8 @@ test('Google callback encrypts and stores the refresh token', async (testing) =>
     return Response.json({
       access_token: 'short-lived-access-token',
       refresh_token: 'private-google-refresh-token',
-      scope: 'https://www.googleapis.com/auth/calendar.events',
+      scope:
+        'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/drive.file',
       token_type: 'Bearer',
       expires_in: 3600,
     })
@@ -145,7 +153,8 @@ test('Google callback rejects a forged OAuth state', async () => {
 test('Google connection status never returns stored token material', async () => {
   const env = createEnv()
   env.ziaflow_db.connection = {
-    scope: 'https://www.googleapis.com/auth/calendar.events',
+    scope:
+      'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/drive.file',
     connected_at: '2026-08-05T00:00:00.000Z',
     updated_at: '2026-08-05T00:00:00.000Z',
   }
@@ -155,5 +164,7 @@ test('Google connection status never returns stored token material', async () =>
 
   assert.equal(response.status, 200)
   assert.equal(body.data.connected, true)
+  assert.equal(body.data.calendarConnected, true)
+  assert.equal(body.data.driveConnected, true)
   assert.equal(JSON.stringify(body).includes('token'), false)
 })

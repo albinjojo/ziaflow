@@ -9,6 +9,7 @@ import { expenses } from './routes/expenses.js'
 import { googleAuth } from './routes/google-auth.js'
 import { tasks } from './routes/tasks.js'
 import { assistant } from './routes/assistant.js'
+import { vault } from './routes/vault.js'
 
 export const createApp = () => {
   const app = new Hono()
@@ -25,7 +26,7 @@ export const createApp = () => {
       origin: (_origin, context) =>
         context.env?.FRONTEND_ORIGIN ?? 'http://localhost:5173',
       allowHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
-      allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       maxAge: 86400,
       credentials: true,
     }),
@@ -67,6 +68,10 @@ export const createApp = () => {
   app.use('/api/assistant', apiAuth)
   app.use('/api/assistant/*', apiAuth)
   app.route('/api/assistant', assistant)
+
+  app.use('/api/vault', apiAuth)
+  app.use('/api/vault/*', apiAuth)
+  app.route('/api/vault', vault)
 
   app.notFound((context) =>
     context.json(
